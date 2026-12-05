@@ -1,0 +1,16 @@
+# ---- Go ----
+/backend/passbookii
+/bin/
+/backend/.env
+
+# ---- Node / pnpm ----
+/frontend/node_modules/
+/frontend/dist/
+/frontend/*.tsbuildinfo
+
+# ---- Embedded frontend build output (generated) ----
+/backend/web/dist/
+
+# ---- Misc ----
+.DS_Store
+*.log

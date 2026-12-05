@@ -1,0 +1,86 @@
+# Passbookii — toolchain versions & task runner
+# Install everything with:  mise install
+# Then run tasks with:      mise run <task>
+
+min_version = "2024.9.0"
+
+[tools]
+go = "1.27.4"
+node = "26.12.1"
+"npm:pnpm" = "12.15.0"
+
+[env]
+# Keep builds inside a modest memory budget (this box has ~1.6 GiB RAM).
+GOMAXPROCS = "1"
+GOGC = "40"
+GOMEMLIMIT = "500MiB"
+NODE_OPTIONS = "--max-old-space-size=700"
+
+# ---------------------------------------------------------------------------
+# Setup
+# ---------------------------------------------------------------------------
+
+[tasks.setup]
+description = "Install backend + frontend dependencies"
+run = [
+  "cd backend && go mod download",
+  "cd frontend && pnpm install && pnpm approve-builds --all",
+]
+
+[tasks."db:create"]
+description = "Create the PostgreSQL database (idempotent)"
+run = "sudo -u postgres createdb passbookii || true"
+
+# ---------------------------------------------------------------------------
+# Build
+# ---------------------------------------------------------------------------
+
+[tasks.frontend]
+description = "Build the React app and copy it into the Go embed directory"
+run = [
+  "cd frontend && pnpm build",
+  "rm -rf backend/web/dist",
+  "cp -r frontend/dist backend/web/dist",
+]
+
+[tasks.backend]
+description = "Compile the Go binary (embeds the frontend)"
+depends = ["frontend"]
+run = "cd backend && go build -p 1 -trimpath -o ../bin/passbookii ."
+
+[tasks.build]
+description = "Build frontend + backend into a single binary"
+depends = ["backend"]
+
+# ---------------------------------------------------------------------------
+# Development
+# ---------------------------------------------------------------------------
+
+[tasks."dev:api"]
+description = "Run the Go API (serves the last embedded frontend build)"
+run = "cd backend && go run ."
+
+[tasks."dev:web"]
+description = "Run the Vite dev server (proxies /api to :8080)"
+run = "cd frontend && pnpm dev"
+
+[tasks.run]
+description = "Build and run the production binary"
+depends = ["build"]
+run = "cd backend && ../bin/passbookii"
+
+# ---------------------------------------------------------------------------
+# Misc
+# ---------------------------------------------------------------------------
+
+[tasks.clean]
+description = "Remove build artefacts"
+run = [
+  "rm -rf bin",
+  "rm -rf frontend/dist",
+  "rm -rf backend/web/dist",
+]
+
+[tasks.typecheck]
+description = "Type-check the frontend"
+run = "cd frontend && pnpm typecheck"
